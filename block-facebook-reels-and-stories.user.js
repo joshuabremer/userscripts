@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Block Facebook Reels and Stories
 // @namespace    local
-// @version      1.0.0
-// @description  Redirect Reels/Stories URLs to home and hide Reels and Stories across Facebook.
+// @version      1.1.0
+// @description  Hide the Facebook home feed and block Reels and Stories across Facebook.
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
 // @match        https://m.facebook.com/*
@@ -16,6 +16,9 @@
   "use strict";
 
   const BLOCKED_PATH_RE = /^\/(reels?|stories)(\/|$)/i;
+  const HOME_PATH_RE = /^\/(home\.php)?$/i;
+  const HOME_CLASS = "vm-fb-home";
+  const DESKTOP_CLASS = "vm-fb-desktop";
   const HIDDEN_ATTR = "data-vm-fb-hidden";
   const FEED_UNIT_SELECTOR = '[data-pagelet^="FeedUnit"], [role="article"]';
   const DIRECT_HIDE_SELECTORS = [
@@ -27,6 +30,12 @@
     '[aria-label="Reels and short videos"]',
     '[aria-label="Reels tray" i]',
     '[data-pagelet*="Reels" i]',
+  ];
+  const HOME_FEED_SELECTORS = [
+    `html.${HOME_CLASS}.${DESKTOP_CLASS} [role="main"]`,
+    `html.${HOME_CLASS} [role="feed"]`,
+    `html.${HOME_CLASS} #m_newsfeed_stream`,
+    `html.${HOME_CLASS} [data-sigil*="newsfeed" i]`,
   ];
   const REEL_LINK_SELECTOR =
     'a[href="/reel/"], a[href="/reels/"], a[href^="/reel/"], a[href^="/reels/"], a[href*="facebook.com/reel/"], a[href*="facebook.com/reels/"]';
@@ -40,6 +49,11 @@
     return;
   }
 
+  if (window.location.hostname !== "m.facebook.com") {
+    document.documentElement.classList.add(DESKTOP_CLASS);
+  }
+
+  syncHomeClass();
   injectStyles();
   hookHistoryNavigation();
   startObserver();
@@ -53,11 +67,19 @@
     return true;
   }
 
+  function syncHomeClass() {
+    document.documentElement.classList.toggle(
+      HOME_CLASS,
+      HOME_PATH_RE.test(window.location.pathname),
+    );
+  }
+
   function injectStyles() {
     const style = document.createElement("style");
     style.textContent = `
       [${HIDDEN_ATTR}="true"],
-      ${DIRECT_HIDE_SELECTORS.join(",\n      ")} {
+      ${DIRECT_HIDE_SELECTORS.join(",\n      ")},
+      ${HOME_FEED_SELECTORS.join(",\n      ")} {
         display: none !important;
       }
     `;
@@ -86,6 +108,7 @@
       return;
     }
 
+    syncHomeClass();
     scheduleSweep();
   }
 
@@ -116,6 +139,7 @@
   }
 
   function sweep() {
+    syncHomeClass();
     hideNavLinks();
     hideReelFeedUnits();
     hideStoryCreateShelves();
