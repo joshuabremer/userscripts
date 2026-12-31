@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Block Facebook Reels and Stories
 // @namespace    local
-// @version      1.2.0
+// @version      1.2.1
 // @description  Hide the Facebook home feed and block Reels and Stories across Facebook.
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -33,6 +33,7 @@
   ];
   const HOME_FEED_SELECTORS = [
     `html[${HOME_ATTR}="true"][${DESKTOP_ATTR}="true"] [role="main"]`,
+    `html[${HOME_ATTR}="true"][${DESKTOP_ATTR}="true"] [role="complementary"]`,
     `html[${HOME_ATTR}="true"] [role="feed"]`,
     `html[${HOME_ATTR}="true"] #m_newsfeed_stream`,
     `html[${HOME_ATTR}="true"] [data-sigil*="newsfeed" i]`,
