@@ -1,11 +1,9 @@
 // ==UserScript==
 // @name         Block Facebook Reels and Stories
 // @namespace    local
-// @version      1.2.1
-// @description  Hide the Facebook home feed and block Reels and Stories across Facebook.
-// @match        https://www.facebook.com/*
-// @match        https://web.facebook.com/*
-// @match        https://m.facebook.com/*
+// @version      1.3.0
+// @description  Hide the Facebook home feed and block Reels and Stories across desktop and mobile Facebook.
+// @match        https://*.facebook.com/*
 // @downloadURL  https://raw.githubusercontent.com/joshuabremer/userscripts/main/block-facebook-reels-and-stories.user.js
 // @updateURL    https://raw.githubusercontent.com/joshuabremer/userscripts/main/block-facebook-reels-and-stories.user.js
 // @run-at       document-start
@@ -30,10 +28,13 @@
     '[aria-label="Reels and short videos"]',
     '[aria-label="Reels tray" i]',
     '[data-pagelet*="Reels" i]',
+    '#screen-root [role="tablist"] [role="tab"][aria-label^="Reels" i]',
+    '#screen-root [role="button"][aria-label^="View reel" i]',
   ];
   const HOME_FEED_SELECTORS = [
     `html[${HOME_ATTR}="true"][${DESKTOP_ATTR}="true"] [role="main"]`,
     `html[${HOME_ATTR}="true"][${DESKTOP_ATTR}="true"] [role="complementary"]`,
+    `html[${HOME_ATTR}="true"] #screen-root [data-type="vscroller"] > [role="tablist"] ~ *`,
     `html[${HOME_ATTR}="true"] [role="feed"]`,
     `html[${HOME_ATTR}="true"] #m_newsfeed_stream`,
     `html[${HOME_ATTR}="true"] [data-sigil*="newsfeed" i]`,
