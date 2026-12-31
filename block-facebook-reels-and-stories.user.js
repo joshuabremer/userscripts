@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Block Facebook Reels and Stories
 // @namespace    local
-// @version      1.1.0
+// @version      1.2.0
 // @description  Hide the Facebook home feed and block Reels and Stories across Facebook.
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -9,7 +9,7 @@
 // @downloadURL  https://raw.githubusercontent.com/joshuabremer/userscripts/main/block-facebook-reels-and-stories.user.js
 // @updateURL    https://raw.githubusercontent.com/joshuabremer/userscripts/main/block-facebook-reels-and-stories.user.js
 // @run-at       document-start
-// @grant        none
+// @grant        GM_addStyle
 // ==/UserScript==
 
 (() => {
@@ -17,8 +17,8 @@
 
   const BLOCKED_PATH_RE = /^\/(reels?|stories)(\/|$)/i;
   const HOME_PATH_RE = /^\/(home\.php)?$/i;
-  const HOME_CLASS = "vm-fb-home";
-  const DESKTOP_CLASS = "vm-fb-desktop";
+  const HOME_ATTR = "data-vm-fb-home";
+  const DESKTOP_ATTR = "data-vm-fb-desktop";
   const HIDDEN_ATTR = "data-vm-fb-hidden";
   const FEED_UNIT_SELECTOR = '[data-pagelet^="FeedUnit"], [role="article"]';
   const DIRECT_HIDE_SELECTORS = [
@@ -32,30 +32,27 @@
     '[data-pagelet*="Reels" i]',
   ];
   const HOME_FEED_SELECTORS = [
-    `html.${HOME_CLASS}.${DESKTOP_CLASS} [role="main"]`,
-    `html.${HOME_CLASS} [role="feed"]`,
-    `html.${HOME_CLASS} #m_newsfeed_stream`,
-    `html.${HOME_CLASS} [data-sigil*="newsfeed" i]`,
+    `html[${HOME_ATTR}="true"][${DESKTOP_ATTR}="true"] [role="main"]`,
+    `html[${HOME_ATTR}="true"] [role="feed"]`,
+    `html[${HOME_ATTR}="true"] #m_newsfeed_stream`,
+    `html[${HOME_ATTR}="true"] [data-sigil*="newsfeed" i]`,
   ];
   const REEL_LINK_SELECTOR =
     'a[href="/reel/"], a[href="/reels/"], a[href^="/reel/"], a[href^="/reels/"], a[href*="facebook.com/reel/"], a[href*="facebook.com/reels/"]';
   const NAV_BLOCKED_LINK_SELECTOR =
-    '[role="navigation"] a[href^="/reel"], [role="navigation"] a[href*="facebook.com/reel"], [role="navigation"] a[href^="/stories"], [role="navigation"] a[href*="facebook.com/stories"]';
+    '[role="navigation"] a[href^="/reel"], [role="navigation"] a[href*="facebook.com/reel"], [role="navigation"] a[href^="/stories"], [role="navigation"] a[href*="facebook.com/stories"], [role="banner"] a[href^="/reel"], [role="banner"] a[href*="facebook.com/reel"], li a[href="/reel/"], li a[href="/reels/"], li a[href^="/reel/"], li a[href^="/reels/"], a[aria-label="Reels" i]';
   const STORY_CREATE_LINK_SELECTOR = 'a[href^="/stories/create"]';
 
   let scheduled = false;
+  let lastPath = "";
 
   if (redirectIfBlocked()) {
     return;
   }
 
-  if (window.location.hostname !== "m.facebook.com") {
-    document.documentElement.classList.add(DESKTOP_CLASS);
-  }
-
-  syncHomeClass();
   injectStyles();
-  hookHistoryNavigation();
+  syncRootAttrs();
+  listenToRouteChanges();
   startObserver();
 
   function redirectIfBlocked() {
@@ -67,40 +64,38 @@
     return true;
   }
 
-  function syncHomeClass() {
-    document.documentElement.classList.toggle(
-      HOME_CLASS,
-      HOME_PATH_RE.test(window.location.pathname),
-    );
-  }
-
   function injectStyles() {
-    const style = document.createElement("style");
-    style.textContent = `
+    GM_addStyle(`
       [${HIDDEN_ATTR}="true"],
       ${DIRECT_HIDE_SELECTORS.join(",\n      ")},
       ${HOME_FEED_SELECTORS.join(",\n      ")} {
         display: none !important;
       }
-    `;
-    (document.head || document.documentElement).append(style);
+    `);
   }
 
-  function hookHistoryNavigation() {
-    const originalPushState = history.pushState;
-    const originalReplaceState = history.replaceState;
+  function syncRootAttrs() {
+    const root = document.documentElement;
+    if (!root) {
+      return;
+    }
 
-    history.pushState = function (...args) {
-      originalPushState.apply(this, args);
-      onRouteChange();
-    };
+    if (window.location.hostname !== "m.facebook.com") {
+      root.setAttribute(DESKTOP_ATTR, "true");
+    }
 
-    history.replaceState = function (...args) {
-      originalReplaceState.apply(this, args);
-      onRouteChange();
-    };
+    if (HOME_PATH_RE.test(window.location.pathname)) {
+      root.setAttribute(HOME_ATTR, "true");
+    } else {
+      root.removeAttribute(HOME_ATTR);
+    }
+  }
 
+  function listenToRouteChanges() {
     window.addEventListener("popstate", onRouteChange);
+    if (window.navigation) {
+      window.navigation.addEventListener("navigatesuccess", onRouteChange);
+    }
   }
 
   function onRouteChange() {
@@ -108,13 +103,22 @@
       return;
     }
 
-    syncHomeClass();
+    lastPath = window.location.pathname;
+    syncRootAttrs();
     scheduleSweep();
   }
 
   function startObserver() {
-    const observer = new MutationObserver(scheduleSweep);
-    observer.observe(document.documentElement, {
+    const observer = new MutationObserver(() => {
+      if (window.location.pathname !== lastPath) {
+        onRouteChange();
+        return;
+      }
+
+      scheduleSweep();
+    });
+
+    observer.observe(document, {
       childList: true,
       subtree: true,
     });
@@ -139,7 +143,12 @@
   }
 
   function sweep() {
-    syncHomeClass();
+    if (redirectIfBlocked()) {
+      return;
+    }
+
+    lastPath = window.location.pathname;
+    syncRootAttrs();
     hideNavLinks();
     hideReelFeedUnits();
     hideStoryCreateShelves();
@@ -147,6 +156,10 @@
 
   function hideNavLinks() {
     for (const link of document.querySelectorAll(NAV_BLOCKED_LINK_SELECTOR)) {
+      if (link.closest(FEED_UNIT_SELECTOR)) {
+        continue;
+      }
+
       const container = link.closest("li") || link;
       hideElement(container);
     }
