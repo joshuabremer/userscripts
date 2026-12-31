@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hide distraction homepages
 // @namespace   local
-// @version     1.1
+// @version     1.2
 // @match       https://www.reddit.com/
 // @match       https://www.nytimes.com/
 // @match       https://www.theringer.com/
@@ -9,7 +9,8 @@
 // @downloadURL https://raw.githubusercontent.com/joshuabremer/userscripts/main/hide-distraction-homepages.user.js
 // @updateURL   https://raw.githubusercontent.com/joshuabremer/userscripts/main/hide-distraction-homepages.user.js
 // @run-at      document-start
-// @grant       GM_addStyle
+// @grant       none
 // ==/UserScript==
 
-GM_addStyle('html { display: none !important; }');
+window.stop();
+document.documentElement.replaceChildren();
